@@ -1,0 +1,1731 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SofiaCode — Dashboard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet">
+  <!-- Highlight.js para colores en el chat -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <!-- Marked.js para render Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <!-- Socket.IO para llamada de voz en tiempo real -->
+  <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+  <!-- Ace Editor -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/ace.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/mode-javascript.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.2/theme-monokai.min.js"></script>
+
+  <style>
+    :root {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface2: #21262d;
+      --border: #30363d;
+      --accent: #238636;
+      --blue: #1f6feb;
+      --text: #f0f6fc;
+      --muted: #8b949e;
+      --error: #f85149;
+      --success: #3fb950;
+      --warn: #d29922;
+      --header-h: 56px;
+      --sidebar-w: 260px;
+      --editor-w: 420px;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; overflow: hidden; display: flex; flex-direction: column; }
+
+    /* ── HEADER ── */
+    header {
+      height: var(--header-h);
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      padding: 0 20px;
+      gap: 16px;
+      flex-shrink: 0;
+      z-index: 100;
+    }
+    .logo { font-size: 1.3rem; font-weight: 700; background: linear-gradient(135deg, #58a6ff, #3fb950); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; display: flex; align-items: center; gap: 10px; }
+    .logo-icon {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(88,166,255,.4);
+      box-shadow: 0 0 10px rgba(31,111,235,.3);
+      flex-shrink: 0;
+    }
+    .topic-badge {
+      background: rgba(31,111,235,.2);
+      border: 1px solid rgba(31,111,235,.4);
+      color: #58a6ff;
+      font-size: .78rem;
+      padding: 3px 10px;
+      border-radius: 20px;
+      display: none;
+    }
+    .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+    .user-pill {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 5px 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: .85rem;
+    }
+    .user-avatar {
+      width: 26px; height: 26px;
+      background: linear-gradient(135deg, var(--blue), var(--accent));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .7rem; font-weight: 700;
+    }
+    .btn-logout {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: .82rem;
+      padding: 5px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all .2s;
+      text-decoration: none;
+    }
+    .btn-logout:hover { border-color: var(--error); color: var(--error); }
+
+    /* ── LAYOUT ── */
+    .main-layout {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: var(--sidebar-w);
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+    .sidebar-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+    }
+    .stab {
+      flex: 1;
+      padding: 10px 6px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: .78rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      border-bottom: 2px solid transparent;
+      transition: all .2s;
+    }
+    .stab.active { color: var(--text); border-bottom-color: var(--blue); }
+    .stab:hover:not(.active) { color: var(--text); }
+    .sidebar-content { flex: 1; overflow-y: auto; padding: 12px; }
+    .sidebar-content::-webkit-scrollbar { width: 4px; }
+    .sidebar-content::-webkit-scrollbar-track { background: transparent; }
+    .sidebar-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* Tarjeta de usuario */
+    .user-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+    .user-card-name { font-weight: 600; font-size: 1rem; }
+    .user-card-level {
+      display: inline-block;
+      font-size: .72rem;
+      padding: 2px 8px;
+      border-radius: 10px;
+      margin-top: 4px;
+      background: rgba(35,134,54,.2);
+      border: 1px solid rgba(35,134,54,.4);
+      color: var(--success);
+    }
+    .stat-row { display: flex; gap: 10px; margin-top: 12px; }
+    .stat-box {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      text-align: center;
+    }
+    .stat-num { font-size: 1.3rem; font-weight: 700; color: var(--blue); }
+    .stat-lbl { font-size: .7rem; color: var(--muted); }
+
+    /* Lista de temas */
+    .section-title { font-size: .72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 8px; padding: 0 2px; }
+    .topic-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background .15s;
+      margin-bottom: 2px;
+    }
+    .topic-item:hover { background: var(--surface2); }
+    .topic-item.active { background: rgba(31,111,235,.15); border: 1px solid rgba(31,111,235,.3); }
+    .topic-icon { font-size: 1rem; width: 22px; text-align: center; }
+    .topic-name { font-size: .86rem; flex: 1; }
+    .topic-level {
+      font-size: .68rem;
+      padding: 1px 7px;
+      border-radius: 8px;
+    }
+    .level-basico  { background: rgba(63,185,80,.15);  color: var(--success); }
+    .level-intermedio { background: rgba(210,153,34,.15); color: var(--warn); }
+    .level-avanzado { background: rgba(248,81,73,.15); color: var(--error); }
+
+    /* Historial de codigos */
+    .code-hist-item {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    .code-hist-item:hover { border-color: var(--blue); }
+    .code-hist-title { font-size: .85rem; font-weight: 500; }
+    .code-hist-date  { font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+    /* ── CHAT ── */
+    .chat-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .chat-messages::-webkit-scrollbar { width: 5px; }
+    .chat-messages::-webkit-scrollbar-track { background: transparent; }
+    .chat-messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    .msg { display: flex; gap: 12px; align-items: flex-start; max-width: 85%; }
+    .msg.user { flex-direction: row-reverse; margin-left: auto; }
+    .msg-avatar {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1rem;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .msg.bot .msg-avatar {
+      background: transparent;
+      border: 2px solid rgba(88,166,255,.35);
+      box-shadow: 0 0 10px rgba(31,111,235,.25);
+      padding: 0;
+    }
+    .msg.bot .msg-avatar img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+    .msg.user .msg-avatar { background: linear-gradient(135deg, var(--accent), #2ea043); }
+    .msg-bubble {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-size: .88rem;
+      line-height: 1.6;
+      position: relative;
+    }
+    .msg.user .msg-bubble {
+      background: rgba(31,111,235,.15);
+      border-color: rgba(31,111,235,.3);
+    }
+    .msg-bubble pre {
+      background: #0d1117 !important;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin: 10px 0;
+      overflow-x: auto;
+      font-size: .82rem;
+    }
+    .msg-bubble code:not(pre code) {
+      background: rgba(255,255,255,.08);
+      border-radius: 4px;
+      padding: 1px 6px;
+      font-family: 'Fira Code', monospace;
+      font-size: .85em;
+    }
+    .msg-bubble h1, .msg-bubble h2, .msg-bubble h3 { font-size: 1rem; font-weight: 600; margin: 10px 0 5px; }
+    .msg-bubble p:last-child { margin-bottom: 0; }
+    .msg-bubble ul, .msg-bubble ol { padding-left: 18px; margin: 6px 0; }
+
+    .msg-footer { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+    .msg-time { font-size: .7rem; color: var(--muted); }
+    .btn-play {
+      background: rgba(31,111,235,.2);
+      border: 1px solid rgba(31,111,235,.3);
+      color: #58a6ff;
+      border-radius: 16px;
+      padding: 3px 10px;
+      font-size: .72rem;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
+      transition: all .2s;
+    }
+    .btn-play:hover  { background: rgba(31,111,235,.35); }
+    .btn-play.playing { color: var(--warn); border-color: rgba(210,153,34,.4); background: rgba(210,153,34,.15); }
+    .btn-code-inject {
+      background: rgba(35,134,54,.15);
+      border: 1px solid rgba(35,134,54,.3);
+      color: var(--success);
+      border-radius: 16px;
+      padding: 3px 10px;
+      font-size: .72rem;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
+      transition: all .2s;
+    }
+    .btn-code-inject:hover { background: rgba(35,134,54,.3); }
+
+    /* Welcome message */
+    .chat-welcome {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .chat-welcome .big-icon { font-size: 4rem; margin-bottom: 16px; }
+    .chat-welcome h2 { font-size: 1.4rem; color: var(--text); font-weight: 600; margin-bottom: 8px; }
+    .chat-welcome p { font-size: .9rem; max-width: 420px; margin: 0 auto 24px; }
+    .quick-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+    .quick-btn {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 7px 16px;
+      font-size: .82rem;
+      color: var(--text);
+      cursor: pointer;
+      transition: all .15s;
+    }
+    .quick-btn:hover { border-color: var(--blue); color: #58a6ff; }
+
+    /* Typing indicator */
+    .typing-indicator { display: flex; align-items: center; gap: 4px; padding: 6px 0; }
+    .typing-dot { width: 7px; height: 7px; background: var(--muted); border-radius: 50%; animation: bounce .8s infinite; }
+    .typing-dot:nth-child(2) { animation-delay: .15s; }
+    .typing-dot:nth-child(3) { animation-delay: .3s; }
+    @keyframes bounce { 0%,80%,100% { transform: scale(0.7); opacity:.5 } 40% { transform: scale(1); opacity:1 } }
+
+    /* Chat input */
+    .chat-input-area {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 14px 20px;
+    }
+    .input-row {
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+    }
+    .chat-textarea {
+      flex: 1;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      padding: 11px 14px;
+      font-size: .9rem;
+      font-family: 'Inter', sans-serif;
+      resize: none;
+      outline: none;
+      max-height: 120px;
+      min-height: 44px;
+      transition: border-color .2s;
+      line-height: 1.5;
+    }
+    .chat-textarea:focus { border-color: var(--blue); }
+    .chat-textarea::placeholder { color: #484f58; }
+    .btn-send {
+      width: 44px; height: 44px;
+      background: var(--blue);
+      border: none; border-radius: 10px;
+      color: #fff;
+      font-size: 1rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .2s;
+      flex-shrink: 0;
+    }
+    .btn-send:hover  { background: #388bfd; }
+    .btn-send:disabled { background: var(--surface2); color: var(--muted); cursor: not-allowed; }
+
+    /* ── EDITOR PANEL ── */
+    .editor-panel {
+      width: var(--editor-w);
+      background: var(--surface);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .editor-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+      flex-wrap: wrap;
+    }
+    .editor-title { font-size: .85rem; font-weight: 600; color: var(--text); flex: 1; min-width: 80px; }
+    .etool-btn {
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: .78rem;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 5px;
+      transition: all .2s;
+      font-weight: 500;
+    }
+    .etool-btn.run  { background: var(--accent); color: #fff; }
+    .etool-btn.run:hover { background: #2ea043; }
+    .etool-btn.save { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+    .etool-btn.save:hover { border-color: var(--blue); color: #58a6ff; }
+    .etool-btn.clear { background: var(--surface); border: 1px solid var(--border); color: var(--muted); }
+    .etool-btn.clear:hover { border-color: var(--error); color: var(--error); }
+    #ace-editor {
+      flex: 1;
+      min-height: 0;
+      font-size: 13px !important;
+    }
+    .output-panel {
+      height: 200px;
+      background: #0a0c10;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+    }
+    .output-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-bottom: 1px solid var(--border);
+      font-size: .78rem;
+      color: var(--muted);
+    }
+    .output-header .dot-run { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+    .output-header .dot-run.success { background: var(--success); }
+    .output-header .dot-run.error   { background: var(--error); }
+    .output-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px 14px;
+      font-family: 'Fira Code', monospace;
+      font-size: .82rem;
+      color: #c9d1d9;
+      white-space: pre-wrap;
+      line-height: 1.6;
+    }
+    .output-content::-webkit-scrollbar { width: 4px; }
+    .output-content::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .output-success { color: var(--success); }
+    .output-error   { color: var(--error); }
+    .output-prompt  { color: var(--muted); font-style: italic; }
+
+    /* Modal guardar código */
+    .modal-dark .modal-content {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .modal-dark .modal-header { border-bottom-color: var(--border); }
+    .modal-dark .modal-footer { border-top-color: var(--border); }
+    .modal-dark .btn-close { filter: invert(1); }
+
+    /* Botón auto-play voz */
+    .btn-autoplay {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-size: .8rem;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 6px;
+      transition: all .2s;
+    }
+    .btn-autoplay.active {
+      background: rgba(31,111,235,.2);
+      border-color: rgba(31,111,235,.5);
+      color: #58a6ff;
+    }
+    /* Panel de tarea asignada */
+    .tarea-panel {
+      background: rgba(210,153,34,.08);
+      border-bottom: 1px solid rgba(210,153,34,.3);
+      padding: 10px 14px;
+      flex-shrink: 0;
+    }
+    .tarea-header {
+      display: flex; align-items: center; gap: 6px;
+      font-size: .75rem; font-weight: 600; color: var(--warn);
+      margin-bottom: 5px;
+    }
+    .tarea-header button {
+      margin-left: auto; background: none; border: none;
+      color: var(--muted); cursor: pointer; font-size: .85rem;
+      padding: 0 4px; line-height: 1;
+    }
+    .tarea-header button:hover { color: var(--error); }
+    .tarea-text {
+      font-size: .82rem; color: var(--text); line-height: 1.55;
+      max-height: 80px; overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .btn-tarea {
+      background: rgba(210,153,34,.15);
+      border: 1px solid rgba(210,153,34,.35);
+      color: var(--warn);
+      border-radius: 16px; padding: 3px 10px;
+      font-size: .72rem; cursor: pointer;
+      display: flex; align-items: center; gap: 4px;
+      transition: all .2s;
+    }
+    .btn-tarea:hover { background: rgba(210,153,34,.3); }
+
+    /* Barra "el profesor está escribiendo" */
+    .prof-status {
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 20px;
+      background: rgba(31,111,235,.07);
+      border-top: 1px solid rgba(31,111,235,.15);
+      font-size: .8rem;
+      color: #58a6ff;
+    }
+    .prof-status.visible { display: flex; }
+    .prof-status i { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0%,100% { opacity:.4 } 50% { opacity:1 } }
+
+    /* Scrollbar global */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    /* Responsive */
+    @media (max-width: 1100px) { .editor-panel { width: 360px; } }
+    @media (max-width: 900px)  { .editor-panel { display: none; } }
+    @media (max-width: 700px)  { .sidebar { display: none; } }
+
+    /* ── EMPEZAR CLASE ── */
+    .btn-call {
+      padding: 6px 16px;
+      border-radius: 6px;
+      border: 1px solid rgba(63,185,80,.4);
+      background: rgba(63,185,80,.15);
+      color: var(--success);
+      font-size: .82rem;
+      font-weight: 500;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 7px;
+      transition: all .2s;
+    }
+    .btn-call:hover { background: rgba(63,185,80,.3); }
+    .btn-call.in-call {
+      background: rgba(248,81,73,.15);
+      border-color: rgba(248,81,73,.4);
+      color: var(--error);
+      animation: call-blink 1.5s infinite;
+    }
+    @keyframes call-blink { 0%,100%{opacity:1} 50%{opacity:.6} }
+
+    /* Tabs voz / chat */
+    .voice-tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      flex-shrink: 0;
+    }
+    .vtab {
+      flex: 1;
+      padding: 10px 6px;
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: .8rem;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      gap: 6px;
+      border-bottom: 2px solid transparent;
+      transition: all .2s;
+    }
+    .vtab.active { color: var(--text); border-bottom-color: var(--blue); }
+    .vtab:hover:not(.active) { color: var(--text); }
+
+    /* Panel de voz — siempre visible por defecto */
+    .class-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 24px 20px;
+      overflow-y: auto;
+    }
+    .class-panel.hidden { display: none; }
+
+    /* Sección de chat de texto — opcional */
+    .chat-section {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-section.active { display: flex; }
+
+    /* Botón grande para iniciar clase */
+    .btn-start-class {
+      padding: 13px 30px;
+      border-radius: 10px;
+      border: 1px solid rgba(63,185,80,.5);
+      background: rgba(63,185,80,.18);
+      color: var(--success);
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex; align-items: center; gap: 10px;
+      transition: all .2s;
+    }
+    .btn-start-class:hover { background: rgba(63,185,80,.32); transform: translateY(-1px); }
+
+    .call-avatar-wrap {
+      position: relative;
+      width: 96px; height: 96px;
+    }
+    .call-avatar {
+      width: 96px; height: 96px;
+      border-radius: 50%;
+      overflow: hidden;
+      border: 3px solid var(--blue);
+      box-shadow: 0 0 28px rgba(31,111,235,.45);
+      position: relative; z-index: 1;
+    }
+    .call-avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .call-ring {
+      position: absolute;
+      border-radius: 50%;
+      border: 2px solid rgba(31,111,235,.45);
+      pointer-events: none;
+      opacity: 0;
+    }
+    .call-ring.r1 { inset: -12px; }
+    .call-ring.r2 { inset: -26px; }
+    .call-ring.r3 { inset: -40px; }
+    /* Los anillos solo animan cuando la clase está activa */
+    .call-avatar-wrap.active .call-ring {
+      animation: ring-out 2.2s ease-out infinite;
+    }
+    .call-avatar-wrap.active .call-ring.r1 { animation-delay: 0s; }
+    .call-avatar-wrap.active .call-ring.r2 { animation-delay: .45s; }
+    .call-avatar-wrap.active .call-ring.r3 { animation-delay: .9s; }
+    @keyframes ring-out {
+      0%  { transform: scale(.88); opacity:.8; }
+      100%{ transform: scale(1.05); opacity:0; }
+    }
+    /* Brillo del avatar también más fuerte cuando activa */
+    .call-avatar { box-shadow: 0 0 10px rgba(31,111,235,.15); transition: box-shadow .4s; }
+    .call-avatar-wrap.active .call-avatar { box-shadow: 0 0 32px rgba(31,111,235,.55); }
+
+    .call-info { text-align: center; }
+    .call-name   { font-size: 1.2rem; font-weight: 700; margin-bottom: 3px; }
+    .call-status { font-size: .82rem; color: var(--muted); min-height: 18px; }
+
+    .call-waveform {
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 4px;
+      height: 38px;
+    }
+    .call-waveform.active { display: flex; }
+    .wbar {
+      width: 5px;
+      background: linear-gradient(180deg, #58a6ff, #1f6feb);
+      border-radius: 3px;
+      animation: wbar-anim .55s ease-in-out infinite alternate;
+    }
+    .wbar:nth-child(1){ height:8px;  animation-delay:0s; }
+    .wbar:nth-child(2){ height:18px; animation-delay:.07s; }
+    .wbar:nth-child(3){ height:30px; animation-delay:.14s; }
+    .wbar:nth-child(4){ height:38px; animation-delay:.21s; }
+    .wbar:nth-child(5){ height:30px; animation-delay:.28s; }
+    .wbar:nth-child(6){ height:18px; animation-delay:.35s; }
+    .wbar:nth-child(7){ height:8px;  animation-delay:.42s; }
+    @keyframes wbar-anim { from{transform:scaleY(.35)} to{transform:scaleY(1)} }
+
+    .call-transcript {
+      width: 100%;
+      max-width: 540px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      min-height: 80px;
+      max-height: 200px;
+      overflow-y: auto;
+      text-align: left;
+      font-size: .85rem;
+      line-height: 1.65;
+    }
+    .call-transcript::-webkit-scrollbar { width: 4px; }
+    .call-transcript::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+    .ct-user { color: #58a6ff; margin-bottom: 5px; }
+    .ct-bot  { color: var(--text); margin-bottom: 5px; }
+    .ct-sys  { color: var(--muted); font-size: .75rem; font-style: italic; }
+
+    .call-hint { font-size: .74rem; color: var(--muted); }
+
+    .call-controls { display: flex; justify-content: center; gap: 22px; }
+    .call-btn {
+      width: 68px; height: 68px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 1.35rem;
+      display: flex; align-items: center; justify-content: center;
+      transition: all .2s;
+    }
+    .call-btn-mic { background: var(--blue); color: #fff; }
+    .call-btn-mic:hover:not(:disabled) { background: #388bfd; }
+    .call-btn-mic.listening {
+      background: var(--error);
+      animation: mic-pulse 1s infinite;
+    }
+    .call-btn-mic:disabled { opacity:.4; cursor: not-allowed; }
+    .call-btn-end { background: rgba(248,81,73,.2); border: 2px solid rgba(248,81,73,.5); color: var(--error); font-size: 1rem; }
+    .call-btn-end:hover { background: var(--error); color: #fff; transform: scale(1.06); }
+    @keyframes mic-pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(248,81,73,.5); }
+      50%      { box-shadow: 0 0 0 16px rgba(248,81,73,0); }
+    }
+
+    /* ── RAG Sources ── */
+    .rag-sources { margin-top: 6px; }
+    .btn-rag-toggle {
+      background: rgba(31,111,235,.1);
+      border: 1px solid rgba(31,111,235,.25);
+      color: #58a6ff;
+      border-radius: 12px;
+      padding: 3px 10px;
+      font-size: .72rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all .2s;
+    }
+    .btn-rag-toggle:hover { background: rgba(31,111,235,.2); }
+    .rag-sources-list {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .rag-frag {
+      background: rgba(31,111,235,.07);
+      border: 1px solid rgba(31,111,235,.18);
+      border-radius: 8px;
+      padding: 8px 12px;
+    }
+    .rag-frag-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .rag-fuente { color: var(--muted); font-size: .7rem; flex: 1; }
+    .rag-sim {
+      padding: 1px 7px;
+      border-radius: 8px;
+      font-size: .68rem;
+      font-weight: 600;
+    }
+    .sim-high { background: rgba(63,185,80,.2);  color: var(--success); }
+    .sim-mid  { background: rgba(210,153,34,.2); color: var(--warn); }
+    .sim-low  { background: rgba(248,81,73,.2);  color: var(--error); }
+    .rag-frag-q { color: var(--text); font-size: .78rem; }
+  </style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <img class="logo-icon" src="/static/code.png" alt="SofiaCode">
+    SofiaCode
+  </div>
+  <div class="topic-badge" id="topic-badge"></div>
+  <div class="header-right">
+    <button class="btn-call" id="btn-call" onclick="toggleVoiceCall()" title="Empezar clase de voz con la Profesora Sofía">
+      <i class="fas fa-graduation-cap"></i> Empezar la clase
+    </button>
+    <button class="btn-autoplay" id="btn-autoplay" onclick="toggleAutoplay()" title="Activar voz automática">
+      <i class="fas fa-volume-mute"></i> Voz auto
+    </button>
+    <div class="user-pill">
+      <div class="user-avatar" id="user-initial">{{ usuario.nombre[0].upper() if usuario else 'U' }}</div>
+      <span>{{ usuario.nombre if usuario else 'Estudiante' }}</span>
+    </div>
+    <a class="btn-logout" href="/logout"><i class="fas fa-sign-out-alt"></i> Salir</a>
+  </div>
+</header>
+
+<div class="main-layout">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="stab active" onclick="switchSidebar('temas', this)"><i class="fas fa-book"></i> Temas</button>
+      <button class="stab" onclick="switchSidebar('codigos', this)"><i class="fas fa-folder"></i> Mis Códigos</button>
+      <button class="stab" onclick="switchSidebar('perfil', this)"><i class="fas fa-user"></i> Perfil</button>
+    </div>
+
+    <!-- Temas -->
+    <div class="sidebar-content" id="panel-temas">
+      <div class="section-title" style="margin-top:4px">Temas de Aprendizaje</div>
+      {% for t in temas %}
+      <div class="topic-item" id="topic-{{ t.id }}" onclick="selectTopic({{ t.id }}, '{{ t.nombre }}')">
+        <span class="topic-icon">{{ t.icono }}</span>
+        <span class="topic-name">{{ t.nombre }}</span>
+        <span class="topic-level level-{{ t.nivel.lower() }}">{{ t.nivel }}</span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Mis Códigos -->
+    <div class="sidebar-content" id="panel-codigos" style="display:none">
+      <div class="section-title" style="margin-top:4px">Códigos Guardados</div>
+      <div id="codigos-list"><div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px 0">Cargando...</div></div>
+    </div>
+
+    <!-- Perfil -->
+    <div class="sidebar-content" id="panel-perfil" style="display:none">
+      <div class="user-card">
+        <div class="user-card-name">{{ usuario.nombre if usuario else 'Estudiante' }}</div>
+        <div style="font-size:.8rem;color:var(--muted);margin-top:2px">{{ usuario.username if usuario else '' }}</div>
+        <div class="user-card-level">{{ usuario.nivel if usuario else 'Principiante' }}</div>
+        <div class="stat-row">
+          <div class="stat-box">
+            <div class="stat-num">{{ stats.total if stats else 0 }}</div>
+            <div class="stat-lbl">Preguntas</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-num">{{ codigos_stats.total if codigos_stats else 0 }}</div>
+            <div class="stat-lbl">Códigos</div>
+          </div>
+        </div>
+      </div>
+      <div class="section-title">Información</div>
+      <div style="font-size:.85rem;color:var(--muted);line-height:1.8">
+        📧 {{ usuario.email or 'Sin correo' }}<br>
+        📅 Registrado: {{ usuario.fecha_registro.strftime('%d/%m/%Y') if usuario and usuario.fecha_registro else '-' }}
+      </div>
+    </div>
+  </aside>
+
+  <!-- CHAT -->
+  <section class="chat-panel">
+
+    <!-- Tabs: Clase de Voz / Chat de Texto -->
+    <div class="voice-tabs">
+      <button class="vtab active" id="vtab-voz" onclick="switchTab('voz', this)">
+        <i class="fas fa-microphone"></i> Clase de Voz
+      </button>
+      <button class="vtab" id="vtab-chat" onclick="switchTab('chat', this)">
+        <i class="fas fa-comments"></i> Chat de Texto
+      </button>
+    </div>
+
+    <!-- PANEL DE VOZ (visible por defecto) -->
+    <div class="class-panel" id="class-panel">
+      <div class="call-avatar-wrap" id="avatar-wrap">
+        <div class="call-avatar">
+          <img src="/static/code.png" alt="Profesora Sofía">
+        </div>
+        <div class="call-ring r1"></div>
+        <div class="call-ring r2"></div>
+        <div class="call-ring r3"></div>
+      </div>
+
+      <div class="call-info">
+        <div class="call-name">Profesora Sofía</div>
+        <div class="call-status" id="call-status">Listo para comenzar</div>
+      </div>
+
+      <div class="call-waveform" id="call-waveform">
+        <div class="wbar"></div><div class="wbar"></div><div class="wbar"></div>
+        <div class="wbar"></div><div class="wbar"></div><div class="wbar"></div>
+        <div class="wbar"></div>
+      </div>
+
+      <div class="call-transcript" id="call-transcript">
+        <div class="ct-sys">Presiona "Empezar la clase" para iniciar</div>
+      </div>
+
+      <!-- Controles según estado de conexión -->
+      <div id="ctrl-inicio">
+        <button class="btn-start-class" onclick="startVoiceCall()">
+          <i class="fas fa-graduation-cap"></i> Empezar la clase
+        </button>
+      </div>
+
+      <div class="call-controls" id="ctrl-activo" style="display:none">
+        <button class="call-btn call-btn-mic" id="btn-mic" onclick="toggleMic()" disabled title="Hablar">
+          <i class="fas fa-microphone" id="mic-icon"></i>
+        </button>
+        <button class="call-btn call-btn-end" onclick="endVoiceCall()" title="Terminar clase">
+          <i class="fas fa-door-open"></i> Terminar
+        </button>
+      </div>
+
+      <div class="call-hint" id="call-hint">Usa Chrome o Edge para el reconocimiento de voz</div>
+    </div>
+
+    <!-- CHAT DE TEXTO (opcional, pestaña) -->
+    <div class="chat-section" id="chat-section">
+      <div class="chat-messages" id="chat-messages">
+        <div class="chat-loading" id="chat-loading">
+          <div class="msg bot">
+            <div class="msg-avatar"><img src="/static/code.png" alt="Profesor"></div>
+            <div class="msg-bubble">
+              <div class="typing-indicator">
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+                <div class="typing-dot"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="prof-status" id="prof-status">
+        <i class="fas fa-circle" style="font-size:.5rem"></i>
+        La Profesora Sofía está escribiendo...
+      </div>
+      <div class="chat-input-area">
+        <div class="input-row">
+          <textarea class="chat-textarea" id="chat-input" placeholder="Escribe tu pregunta al profesor... (Enter para enviar)" rows="1" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+          <button class="btn-send" id="btn-send" onclick="sendMessage()" title="Enviar">
+            <i class="fas fa-paper-plane"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </section>
+
+  <!-- EDITOR DE CÓDIGO -->
+  <aside class="editor-panel">
+    <div class="editor-toolbar">
+      <span class="editor-title"><i class="fab fa-js-square" style="color:#f7df1e;margin-right:4px"></i> Editor JavaScript</span>
+      <button class="etool-btn run" onclick="runCode()"><i class="fas fa-play"></i> Ejecutar</button>
+      <button class="etool-btn save" onclick="openSaveModal()"><i class="fas fa-save"></i> Guardar</button>
+      <button class="etool-btn clear" onclick="clearEditor()" title="Limpiar editor"><i class="fas fa-trash-alt"></i></button>
+    </div>
+    <!-- Panel de tarea asignada -->
+    <div class="tarea-panel" id="tarea-panel" style="display:none">
+      <div class="tarea-header">
+        <i class="fas fa-tasks"></i> Tarea asignada
+        <button onclick="clearTarea()" title="Quitar tarea"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="tarea-text" id="tarea-text"></div>
+    </div>
+    <div id="ace-editor"></div>
+    <div class="output-panel">
+      <div class="output-header">
+        <div class="dot-run" id="run-dot"></div>
+        <span id="run-label" style="color:var(--muted)">Salida del programa</span>
+        <button onclick="clearOutput()" style="margin-left:auto;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.75rem;padding:0" title="Limpiar salida"><i class="fas fa-times"></i></button>
+      </div>
+      <div class="output-content" id="output-content">
+        <span class="output-prompt">▶ Escribe tu código arriba y presiona "Ejecutar"...</span>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- Modal guardar código -->
+<div class="modal fade modal-dark" id="save-modal" tabindex="-1">
+  <div class="modal-dialog modal-sm">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" style="font-size:.95rem"><i class="fas fa-save" style="color:var(--blue);margin-right:6px"></i>Guardar Código</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <label style="font-size:.82rem;color:var(--muted);display:block;margin-bottom:6px">Título del archivo</label>
+        <input type="text" id="save-title" placeholder="mi_programa.py"
+          style="width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text);padding:9px 12px;font-size:.9rem;outline:none">
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="saveCode()">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+// ─── Estado global ────────────────────────────────────────────────
+let currentTopic     = null;
+let currentTopicName = null;
+let currentAudio     = null;
+let autoPlayVoice    = false;
+let isBusy           = false;   // bloquea envío mientras el prof responde
+
+// ─── Ace Editor ───────────────────────────────────────────────────
+const aceEditor = ace.edit('ace-editor');
+aceEditor.setTheme('ace/theme/monokai');
+aceEditor.session.setMode('ace/mode/javascript');
+aceEditor.setOptions({
+  fontSize: '13px',
+  showPrintMargin: false,
+  enableBasicAutocompletion: true,
+  enableLiveAutocompletion: false,
+  tabSize: 2,
+  useSoftTabs: true,
+  fontFamily: "'Fira Code', monospace",
+});
+aceEditor.setValue('// ¡Bienvenido al editor de JavaScript!\n// Escribe tu código aquí y presiona "Ejecutar"\n\nconsole.log("¡Hola, Mundo!");\n', -1);
+
+function resizeEditor() {
+  const editorPanel = document.querySelector('.editor-panel');
+  const toolbar     = document.querySelector('.editor-toolbar');
+  const outputPanel = document.querySelector('.output-panel');
+  const tareaPanel  = document.getElementById('tarea-panel');
+  if (!editorPanel) return;
+  const tareaH = tareaPanel && tareaPanel.style.display !== 'none' ? tareaPanel.offsetHeight : 0;
+  const h = editorPanel.clientHeight - toolbar.offsetHeight - outputPanel.offsetHeight - tareaH;
+  document.getElementById('ace-editor').style.height = Math.max(h, 100) + 'px';
+  aceEditor.resize();
+}
+window.addEventListener('resize', resizeEditor);
+setTimeout(resizeEditor, 100);
+
+// ─── Auto-play voz ────────────────────────────────────────────────
+function toggleAutoplay() {
+  autoPlayVoice = !autoPlayVoice;
+  const btn = document.getElementById('btn-autoplay');
+  if (autoPlayVoice) {
+    btn.classList.add('active');
+    btn.innerHTML = '<i class="fas fa-volume-up"></i> Voz auto';
+  } else {
+    btn.classList.remove('active');
+    btn.innerHTML = '<i class="fas fa-volume-mute"></i> Voz auto';
+  }
+}
+
+// ─── Sidebar tabs ─────────────────────────────────────────────────
+function switchSidebar(panel, btn) {
+  ['temas','codigos','perfil'].forEach(p => {
+    document.getElementById('panel-' + p).style.display = 'none';
+  });
+  document.querySelectorAll('.stab').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + panel).style.display = 'block';
+  btn.classList.add('active');
+  if (panel === 'codigos') loadMyCodes();
+}
+
+// ─── Seleccionar tema: el profesor inicia la clase ────────────────
+async function selectTopic(id, name) {
+  if (isBusy) return;
+
+  document.querySelectorAll('.topic-item').forEach(t => t.classList.remove('active'));
+  document.getElementById('topic-' + id).classList.add('active');
+  currentTopic     = id;
+  currentTopicName = name;
+
+  const badge = document.getElementById('topic-badge');
+  badge.textContent = '📚 ' + name;
+  badge.style.display = 'inline-block';
+
+  // Cargar ejemplo en el editor
+  try {
+    const r = await fetch('/api/tema_ejemplo/' + id);
+    const d = await r.json();
+    if (d.ejemplo) { aceEditor.setValue(d.ejemplo, -1); resizeEditor(); }
+  } catch(e) {}
+
+  // Ocultar bienvenida
+  const welcome = document.getElementById('chat-welcome');
+  if (welcome) welcome.remove();
+
+  // El profesor inicia la clase
+  setProfStatus(true);
+  isBusy = true;
+  document.getElementById('btn-send').disabled = true;
+
+  try {
+    const r = await fetch('/api/iniciar_tema', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({tema: name})
+    });
+    const d = await r.json();
+    appendBotMessage(d.respuesta || '¡Empecemos!', false);  // audio via servidor
+  } catch(e) {
+    appendBotMessage('¡Empecemos con ' + name + '! ¿Qué sabes de este tema?', true);
+  } finally {
+    setProfStatus(false);
+    isBusy = false;
+    document.getElementById('btn-send').disabled = false;
+    document.getElementById('chat-input').focus();
+  }
+}
+
+// ─── Chat ─────────────────────────────────────────────────────────
+function quickAsk(text) {
+  document.getElementById('chat-input').value = text;
+  sendMessage();
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+}
+
+function autoResize(el) {
+  el.style.height = '44px';
+  el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+}
+
+async function sendMessage() {
+  const input = document.getElementById('chat-input');
+  const text  = input.value.trim();
+  if (!text || isBusy) return;
+
+  // Ocultar bienvenida
+  const welcome = document.getElementById('chat-welcome');
+  if (welcome) welcome.remove();
+
+  appendUserMessage(text);
+  input.value = '';
+  input.style.height = '44px';
+
+  setProfStatus(true);
+  isBusy = true;
+  document.getElementById('btn-send').disabled = true;
+
+  try {
+    const r = await fetch('/api/chat', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({pregunta: text, tema: currentTopicName})
+    });
+    const d = await r.json();
+    appendBotMessage(d.respuesta || 'Sin respuesta', false, d.fragmentos || [], d.metricas || {});
+  } catch(e) {
+    appendBotMessage('Error de conexión. Verifica que el servidor esté corriendo.', false);
+  } finally {
+    setProfStatus(false);
+    isBusy = false;
+    document.getElementById('btn-send').disabled = false;
+    input.focus();
+  }
+}
+
+function setProfStatus(visible) {
+  const el = document.getElementById('prof-status');
+  if (visible) el.classList.add('visible');
+  else         el.classList.remove('visible');
+  scrollChat();
+}
+
+// ─── Mensajes ─────────────────────────────────────────────────────
+function appendUserMessage(text) {
+  const msgs = document.getElementById('chat-messages');
+  const div  = document.createElement('div');
+  div.className = 'msg user';
+  div.innerHTML = `
+    <div class="msg-avatar">👤</div>
+    <div>
+      <div class="msg-bubble">${escapeHtml(text)}</div>
+      <div class="msg-footer" style="justify-content:flex-end">
+        <span class="msg-time">${nowTime()}</span>
+      </div>
+    </div>`;
+  msgs.appendChild(div);
+  scrollChat();
+}
+
+function appendBotMessage(text, shouldAutoPlay, fragmentos = [], metricas = {}) {
+  const msgs   = document.getElementById('chat-messages');
+  const msgId  = 'msg-' + Date.now();
+  const ragId  = 'rag-' + msgId;
+
+  marked.setOptions({ highlight: (code) => hljs.highlightAuto(code).value, breaks: true });
+  const rendered = marked.parse(text);
+
+  // ¿hay bloque de código JavaScript?
+  const codeMatch  = text.match(/```(?:javascript|js)\n?([\s\S]*?)```/);
+  const hasCode    = !!codeMatch;
+  const codeContent = codeMatch ? codeMatch[1].trim() : '';
+
+  // RAG sources badge
+  let ragHtml = '';
+  if (fragmentos && fragmentos.length > 0) {
+    const avgSim = metricas.similitud_promedio || 0;
+    const fragsHtml = fragmentos.map(f => {
+      const simClass = f.similitud >= 0.65 ? 'sim-high' : f.similitud >= 0.45 ? 'sim-mid' : 'sim-low';
+      return `<div class="rag-frag">
+        <div class="rag-frag-header">
+          <span class="rag-fuente"><i class="fas fa-tag" style="margin-right:4px"></i>${escapeHtml(f.fuente || f.tema)}</span>
+          <span class="rag-sim ${simClass}">${f.similitud}</span>
+        </div>
+        <div class="rag-frag-q">${escapeHtml((f.pregunta || '').substring(0, 120))}</div>
+      </div>`;
+    }).join('');
+    ragHtml = `
+      <div class="rag-sources" id="${ragId}">
+        <button class="btn-rag-toggle" onclick="toggleRagSources('${ragId}')">
+          <i class="fas fa-database"></i> Ver fuentes RAG (${fragmentos.length}) &middot; similitud ${avgSim}
+        </button>
+        <div class="rag-sources-list" style="display:none">${fragsHtml}</div>
+      </div>`;
+  }
+
+  const div = document.createElement('div');
+  div.className = 'msg bot';
+  div.id = msgId;
+  div.innerHTML = `
+    <div class="msg-avatar"><img src="/static/code.png" alt="Profesor"></div>
+    <div>
+      <div class="msg-bubble">${rendered}</div>
+      <div class="msg-footer">
+        <span class="msg-time">${nowTime()}</span>
+        <button class="btn-play" onclick="playAudio('${msgId}', this)" data-text="${encodeURIComponent(text)}" id="play-${msgId}">
+          <i class="fas fa-volume-up"></i> Escuchar
+        </button>
+        ${hasCode ? `<button class="btn-code-inject" onclick="injectCode(this)" data-code="${encodeURIComponent(codeContent)}"><i class="fas fa-code"></i> Al editor</button>` : ''}
+        <button class="btn-tarea" onclick="setTarea(this)" data-text="${encodeURIComponent(text)}"><i class="fas fa-tasks"></i> Tarea</button>
+      </div>
+      ${ragHtml}
+    </div>`;
+  msgs.appendChild(div);
+
+  div.querySelectorAll('pre code').forEach(block => hljs.highlightElement(block));
+  scrollChat();
+
+  if (autoPlayVoice && shouldAutoPlay) {
+    setTimeout(() => playAudio(msgId, document.getElementById('play-' + msgId)), 300);
+  }
+}
+
+function toggleRagSources(ragId) {
+  const container = document.getElementById(ragId);
+  if (!container) return;
+  const list = container.querySelector('.rag-sources-list');
+  const btn  = container.querySelector('.btn-rag-toggle');
+  const open = list.style.display === 'none';
+  list.style.display = open ? 'flex' : 'none';
+  btn.querySelector('i').className = open ? 'fas fa-database-slash' : 'fas fa-database';
+  scrollChat();
+}
+
+// ─── Audio TTS ────────────────────────────────────────────────────
+async function playAudio(msgId, btnEl) {
+  const btn = btnEl || document.getElementById('play-' + msgId);
+  if (!btn) return;
+
+  // Si ya está sonando este botón, detenerlo
+  if (btn.classList.contains('playing')) {
+    if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+    btn.classList.remove('playing');
+    btn.innerHTML = '<i class="fas fa-volume-up"></i> Escuchar';
+    return;
+  }
+
+  // Detener cualquier audio anterior
+  if (currentAudio) {
+    currentAudio.pause();
+    currentAudio = null;
+    document.querySelectorAll('.btn-play.playing').forEach(b => {
+      b.classList.remove('playing');
+      b.innerHTML = '<i class="fas fa-volume-up"></i> Escuchar';
+    });
+  }
+
+  const texto = decodeURIComponent(btn.dataset.text || '');
+  btn.classList.add('playing');
+  btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Cargando...';
+
+  try {
+    const r = await fetch('/api/audio', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({texto})
+    });
+    const d = await r.json();
+    if (d.audio) {
+      const audio = new Audio('data:audio/mp3;base64,' + d.audio);
+      currentAudio = audio;
+      btn.innerHTML = '<i class="fas fa-stop"></i> Detener';
+      audio.play();
+      audio.onended = () => {
+        btn.classList.remove('playing');
+        btn.innerHTML = '<i class="fas fa-volume-up"></i> Escuchar';
+        currentAudio = null;
+      };
+    }
+  } catch(e) {
+    btn.classList.remove('playing');
+    btn.innerHTML = '<i class="fas fa-volume-up"></i> Escuchar';
+  }
+}
+
+// ─── Editor ───────────────────────────────────────────────────────
+async function runCode() {
+  const code = aceEditor.getValue();
+  if (!code.trim()) return;
+
+  const output = document.getElementById('output-content');
+  const dot    = document.getElementById('run-dot');
+  const label  = document.getElementById('run-label');
+
+  output.innerHTML = '<span class="output-prompt">▶ Ejecutando...</span>';
+  dot.className    = 'dot-run';
+  dot.style.background = 'var(--warn)';
+  label.textContent = 'Ejecutando...';
+
+  try {
+    const r = await fetch('/api/ejecutar', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({codigo: code})
+    });
+    const d = await r.json();
+
+    if (d.success) {
+      dot.className = 'dot-run success';
+      label.textContent = 'Ejecución exitosa';
+      output.innerHTML = `<span class="output-success">${escapeHtml(d.output)}</span>`;
+    } else {
+      dot.className = 'dot-run error';
+      label.textContent = 'Error en el código';
+      output.innerHTML = `<span class="output-error">${escapeHtml(d.output)}</span>`;
+    }
+  } catch(e) {
+    dot.className = 'dot-run error';
+    label.textContent = 'Error de conexión';
+    output.innerHTML = `<span class="output-error">Error al conectar con el servidor</span>`;
+  }
+}
+
+function clearEditor() {
+  if (confirm('¿Limpiar el editor?')) aceEditor.setValue('// Nuevo código\n\n', -1);
+}
+
+function clearOutput() {
+  document.getElementById('output-content').innerHTML = '<span class="output-prompt">▶ Salida limpiada...</span>';
+  document.getElementById('run-dot').className = 'dot-run';
+  document.getElementById('run-dot').style.background = '';
+  document.getElementById('run-label').textContent = 'Salida del programa';
+}
+
+function injectCode(btnEl) {
+  const code = decodeURIComponent(btnEl.dataset.code || '');
+  aceEditor.setValue(code, -1);
+  resizeEditor();
+}
+
+function openSaveModal() {
+  new bootstrap.Modal(document.getElementById('save-modal')).show();
+  setTimeout(() => document.getElementById('save-title').focus(), 300);
+}
+
+async function saveCode() {
+  const title = document.getElementById('save-title').value.trim() || 'Sin título';
+  try {
+    await fetch('/api/guardar_codigo', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({titulo: title, codigo: aceEditor.getValue()})
+    });
+    bootstrap.Modal.getInstance(document.getElementById('save-modal')).hide();
+    document.getElementById('save-title').value = '';
+  } catch(e) { alert('Error al guardar'); }
+}
+
+// ─── Mis códigos ──────────────────────────────────────────────────
+async function loadMyCodes() {
+  const list = document.getElementById('codigos-list');
+  list.innerHTML = '<div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px 0">Cargando...</div>';
+  try {
+    const r = await fetch('/api/mis_codigos');
+    const d = await r.json();
+    if (!d.codigos || d.codigos.length === 0) {
+      list.innerHTML = '<div style="color:var(--muted);font-size:.85rem;text-align:center;padding:20px 0">No tienes códigos guardados aún</div>';
+      return;
+    }
+    list.innerHTML = d.codigos.map(c => `
+      <div class="code-hist-item" style="position:relative">
+        <div onclick="loadSavedCode(${c.id})" style="cursor:pointer">
+          <div class="code-hist-title"><i class="fab fa-js-square" style="color:#f7df1e;margin-right:4px"></i>${escapeHtml(c.titulo)}</div>
+          <div class="code-hist-date">${c.fecha}</div>
+        </div>
+        <button onclick="deleteSavedCode(${c.id}, this)" title="Eliminar"
+          style="position:absolute;top:8px;right:8px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.8rem;padding:2px 5px">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+      </div>`).join('');
+  } catch(e) {
+    list.innerHTML = '<div style="color:var(--error);font-size:.85rem;text-align:center;padding:20px 0">Error al cargar</div>';
+  }
+}
+
+async function loadSavedCode(id) {
+  try {
+    const r = await fetch('/api/cargar_codigo/' + id);
+    const d = await r.json();
+    if (d.codigo) {
+      aceEditor.setValue(d.codigo, -1);
+      resizeEditor();
+    }
+  } catch(e) { alert('Error al cargar el código'); }
+}
+
+async function deleteSavedCode(id, btn) {
+  if (!confirm('¿Eliminar este código?')) return;
+  try {
+    await fetch('/api/eliminar_codigo/' + id, { method: 'DELETE' });
+    btn.closest('.code-hist-item').remove();
+  } catch(e) { alert('Error al eliminar'); }
+}
+
+// ─── Tareas ───────────────────────────────────────────────────────
+function setTarea(btnEl) {
+  const raw = decodeURIComponent(btnEl.dataset.text || '');
+  // Extraer el texto limpio (sin markdown ni código)
+  const plain = raw
+    .replace(/```[\s\S]*?```/g, '')
+    .replace(/[*_`#]/g, '')
+    .trim();
+  document.getElementById('tarea-text').textContent = plain;
+  document.getElementById('tarea-panel').style.display = 'block';
+  resizeEditor();
+}
+
+function clearTarea() {
+  document.getElementById('tarea-panel').style.display = 'none';
+  document.getElementById('tarea-text').textContent = '';
+  resizeEditor();
+}
+
+// ─── Helpers ──────────────────────────────────────────────────────
+function escapeHtml(str) {
+  if (!str) return '';
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function nowTime() {
+  return new Date().toLocaleTimeString('es', {hour:'2-digit', minute:'2-digit'});
+}
+
+function scrollChat() {
+  const msgs = document.getElementById('chat-messages');
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+// Ctrl+Enter ejecuta el código
+aceEditor.commands.addCommand({
+  name: 'runCode',
+  bindKey: {win: 'Ctrl-Enter', mac: 'Command-Enter'},
+  exec: runCode
+});
+
+// ─── Saludo automático al cargar la página ────────────────────────
+async function cargarSaludo() {
+  isBusy = true;
+  document.getElementById('btn-send').disabled = true;
+
+  try {
+    const r = await fetch('/api/saludar');
+    const d = await r.json();
+    // Quitar el spinner de carga
+    const loading = document.getElementById('chat-loading');
+    if (loading) loading.remove();
+
+    appendBotMessage(d.respuesta, false);  // el audio sale del servidor directamente
+  } catch(e) {
+    const loading = document.getElementById('chat-loading');
+    if (loading) loading.remove();
+    appendBotMessage('¡Hola! Soy la Profesora Sofía. Hubo un problema al conectar con el modelo de IA. Asegúrate de que LM Studio esté corriendo en el puerto 1234.', false);
+  } finally {
+    isBusy = false;
+    document.getElementById('btn-send').disabled = false;
+    document.getElementById('chat-input').focus();
+  }
+}
+
+// El saludo se carga solo cuando el usuario abre la pestaña de Chat de Texto
+window.addEventListener('DOMContentLoaded', () => {
+  // nada — el saludo se dispara en switchTab('chat')
+});
+
+// ─── VOICE CALL (WebSocket) ────────────────────────────────────────
+let socket        = null;
+let recognition   = null;
+let callActive    = false;
+let callAudio     = null;
+let isListening   = false;
+let isProcessing  = false;
+
+// Alterna entre pestaña de voz y chat de texto
+function switchTab(tab, btn) {
+  document.querySelectorAll('.vtab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  const isVoz = tab === 'voz';
+  document.getElementById('class-panel').classList.toggle('hidden', !isVoz);
+  const cs = document.getElementById('chat-section');
+  cs.style.display = isVoz ? 'none' : 'flex';
+  if (!isVoz) {
+    // Iniciar saludo si el chat aún no tiene mensajes
+    const loading = document.getElementById('chat-loading');
+    if (loading) cargarSaludoSiNecesario();
+    setTimeout(() => {
+      const msgs = document.getElementById('chat-messages');
+      msgs.scrollTop = msgs.scrollHeight;
+    }, 100);
+  }
+}
+
+let saludoCargado = false;
+function cargarSaludoSiNecesario() {
+  if (saludoCargado) return;
+  saludoCargado = true;
+  cargarSaludo();
+}
+
+function toggleVoiceCall() {
+  callActive ? endVoiceCall() : startVoiceCall();
+}
+
+function startVoiceCall() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    alert('Tu navegador no soporta reconocimiento de voz.\nUsa Google Chrome o Microsoft Edge.');
+    return;
+  }
+
+  callActive = true;
+  document.getElementById('avatar-wrap').classList.add('active');
+  document.getElementById('ctrl-inicio').style.display = 'none';
+  document.getElementById('ctrl-activo').style.display = 'flex';
+  const btnCall = document.getElementById('btn-call');
+  btnCall.classList.add('in-call');
+  btnCall.innerHTML = '<i class="fas fa-door-open"></i> Terminar clase';
+  setCallStatus('Conectando con el servidor...');
+
+  // Conectar WebSocket
+  socket = io();
+
+  socket.on('connect', () => {
+    setCallStatus('Listo — presiona el micrófono para hablar');
+    document.getElementById('btn-mic').disabled = false;
+    addCallLine('sys', 'Conectado con la Profesora Sofía');
+  });
+
+  socket.on('ai_typing', (data) => {
+    if (data.typing) {
+      setCallStatus('El profesor está pensando...');
+      isProcessing = true;
+      document.getElementById('btn-mic').disabled = true;
+      showWaveform(false);
+    }
+  });
+
+  socket.on('ai_response', (data) => {
+    isProcessing = false;
+    // Mostrar texto abreviado en la transcripción
+    const plain = data.text
+      .replace(/```[\s\S]*?```/g, '[código]')
+      .replace(/[*_`#]/g, '')
+      .trim();
+    addCallLine('bot', plain.substring(0, 220) + (plain.length > 220 ? '...' : ''));
+
+    if (data.audio) {
+      setCallStatus('El profesor está hablando...');
+      showWaveform(true);
+      const audio = new Audio('data:audio/mp3;base64,' + data.audio);
+      callAudio = audio;
+      audio.play();
+      audio.onended = () => {
+        callAudio = null;
+        showWaveform(false);
+        if (callActive) {
+          setCallStatus('Listo — presiona el micrófono para hablar');
+          document.getElementById('btn-mic').disabled = false;
+        }
+      };
+    } else {
+      setCallStatus('Listo — presiona el micrófono para hablar');
+      document.getElementById('btn-mic').disabled = false;
+    }
+
+    // Espejo en el chat principal
+    appendBotMessage(data.text, false, data.fragmentos || [], data.metricas || {});
+  });
+
+  socket.on('error', (data) => {
+    setCallStatus('Error: ' + data.msg);
+  });
+
+  socket.on('disconnect', () => {
+    if (callActive) setCallStatus('Desconectado del servidor');
+    document.getElementById('btn-mic').disabled = true;
+  });
+
+  // Configurar reconocimiento de voz
+  recognition = new SR();
+  recognition.lang = 'es-MX';
+  recognition.interimResults = false;
+  recognition.maxAlternatives = 1;
+  recognition.continuous = false;
+
+  recognition.onresult = (event) => {
+    const transcript = event.results[0][0].transcript;
+    addCallLine('user', transcript);
+    stopListening();
+    socket.emit('voice_message', { text: transcript, tema: currentTopicName });
+  };
+
+  recognition.onerror = (e) => {
+    stopListening();
+    if (e.error !== 'aborted' && e.error !== 'no-speech') {
+      setCallStatus('Error de micrófono: ' + e.error);
+    } else if (e.error === 'no-speech') {
+      setCallStatus('No se detectó voz — vuelve a intentarlo');
+      document.getElementById('btn-mic').disabled = false;
+    }
+  };
+
+  recognition.onend = () => {
+    if (isListening) stopListening();
+  };
+}
+
+function toggleMic() {
+  isListening ? stopListening() : startListening();
+}
+
+function startListening() {
+  if (!recognition || isProcessing || !callActive) return;
+  isListening = true;
+  try { recognition.start(); } catch(e) { isListening = false; return; }
+  setCallStatus('Escuchando... habla ahora');
+  const btn = document.getElementById('btn-mic');
+  btn.classList.add('listening');
+  document.getElementById('mic-icon').className = 'fas fa-stop';
+}
+
+function stopListening() {
+  if (!isListening) return;
+  isListening = false;
+  try { recognition.stop(); } catch(e) {}
+  const btn = document.getElementById('btn-mic');
+  btn.classList.remove('listening');
+  document.getElementById('mic-icon').className = 'fas fa-microphone';
+  if (!isProcessing) setCallStatus('Procesando...');
+}
+
+function endVoiceCall() {
+  callActive   = false;
+  isListening  = false;
+  isProcessing = false;
+
+  try { recognition && recognition.abort(); } catch(e) {}
+  if (callAudio) { callAudio.pause(); callAudio = null; }
+  if (socket)    { socket.disconnect(); socket = null; }
+
+  const btnCall = document.getElementById('btn-call');
+  btnCall.classList.remove('in-call');
+  btnCall.innerHTML = '<i class="fas fa-graduation-cap"></i> Empezar la clase';
+
+  // Reset UI
+  document.getElementById('avatar-wrap').classList.remove('active');
+  document.getElementById('ctrl-inicio').style.display = 'flex';
+  document.getElementById('ctrl-activo').style.display = 'none';
+  document.getElementById('btn-mic').disabled = true;
+  document.getElementById('btn-mic').classList.remove('listening');
+  document.getElementById('mic-icon').className = 'fas fa-microphone';
+  document.getElementById('call-transcript').innerHTML = '<div class="ct-sys">Presiona "Empezar la clase" para iniciar</div>';
+  showWaveform(false);
+  setCallStatus('Listo para comenzar');
+}
+
+function setCallStatus(msg) {
+  document.getElementById('call-status').textContent = msg;
+}
+
+function showWaveform(on) {
+  document.getElementById('call-waveform').classList.toggle('active', on);
+}
+
+function addCallLine(role, text) {
+  const el = document.getElementById('call-transcript');
+  // Eliminar placeholder inicial si aún existe
+  el.querySelectorAll('.ct-sys').forEach(n => { if (n.textContent.includes('Iniciando clase')) n.remove(); });
+  const div = document.createElement('div');
+  if (role === 'user') {
+    div.className = 'ct-user';
+    div.innerHTML = '<strong>Tú:</strong> ' + escapeHtml(text);
+  } else if (role === 'bot') {
+    div.className = 'ct-bot';
+    div.innerHTML = '<strong>Profesor:</strong> ' + escapeHtml(text);
+  } else {
+    div.className = 'ct-sys';
+    div.textContent = text;
+  }
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+</script>
+</body>
+</html>
